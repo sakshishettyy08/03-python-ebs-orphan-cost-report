@@ -23,7 +23,7 @@ on:
         type: boolean
 
   schedule:
-    - cron: '0 13 * * 1'
+    - cron: '0 13 1 * *'  
 
 permissions:
   contents: read
