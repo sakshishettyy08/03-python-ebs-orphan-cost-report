@@ -1,0 +1,77 @@
+
+name: EBS Volume Audit
+
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Minimum volume age in days"
+        required: true
+        default: "30"
+        type: string
+
+      price:
+        description: "Estimated storage price per GiB/month"
+        required: true
+        default: "0.08"
+        type: string
+
+      deletion_plan:
+        description: "Generate deletion plan"
+        required: true
+        default: false
+        type: boolean
+
+  schedule:
+    - cron: '0 13 * * 1'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  audit:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Configure AWS credentials
+
+      - name: Verify AWS authentication
+        run: aws sts get-caller-identity
+
+      - name: Execute EBS audit
+        env:
+          DAYS: ${{ inputs.days || '30' }}
+          PRICE: ${{ inputs.price || '0.08' }}
+          DELETION_PLAN: ${{ inputs.deletion_plan }}
+        run: |
+          if [ "$DELETION_PLAN" = "true" ]; then
+            python main.py --days "$DAYS" --price "$PRICE" --deletion-plan
+          else
+            python main.py --days "$DAYS" --price "$PRICE"
+          fi
+
+      - name: Upload audit reports
+        if: success() || failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ebs-audit-reports-${{ github.run_number }}
+          path: |
+            cost_report.csv
+            deletion_plan.csv
+          retention-days: 30
+          if-no-files-found: warn
